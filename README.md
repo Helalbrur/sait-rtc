@@ -124,9 +124,22 @@ const realtime = new RealtimeServer(server, {
 });
 ```
 
-This works in one direction: it says who this user may contact, not who may contact them. A doctor can call a patient
-while the patient cannot call the doctor. If two people should be able to call each other, each must be in the other's list.
-When you block someone, remove them from both lists. A meeting code works for everyone who can log in.
+**Two-way (normal).** Two people can contact each other only when each is in the other's list. To block someone, remove
+them from one list and call `refreshContacts(userId)` for the user whose list you changed.
+
+**One-way.** Only the list of the person who calls or writes counts. For example, a doctor can call a patient, but the
+patient cannot call the doctor:
+
+```js
+const realtime = new RealtimeServer(server, {
+  authenticate,
+  getContacts: async (user) => (user.id === 'doctor-1' ? ['patient-7'] : []),
+  oneWayContacts: true,
+});
+```
+
+With one-way, the patient can still answer the call, but cannot reply to a chat message. A meeting code works for everyone
+who can log in. In both modes, a running call goes on when the lists change.
 
 ## React, Vue and others
 
@@ -193,6 +206,7 @@ for the logged-in user and check it in `authenticate`, with the same secret on b
 | `authenticate(auth, request)` | required | Returns `{ id, name }`, or `null` to refuse |
 | `features` | `['voice', 'video', 'chat']` | Which features are on |
 | `getContacts(user)` | everyone | Returns the ids this user may see, call and message |
+| `oneWayContacts` | `false` | `false`: both people must have each other in their list. `true`: only the list of the sender counts |
 | `maxParticipants` | `8` | Most people in one call or meeting |
 | `ringTimeout` | `30000` | How long to ring, in milliseconds |
 | `maxFileSize` | `26214400` | Largest file in chat, in bytes (25 MB) |
@@ -366,6 +380,7 @@ location /realtime/ {
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection "upgrade";
     proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
 }
 ```
 
@@ -380,7 +395,7 @@ location /realtime/ {
 | Camera is not available | Another app or browser is using it. The call continues without your video |
 | It rings, but the call does not connect | The networks need a TURN server |
 | No ringtone | Browsers block sound until the user has clicked or typed on the page once |
-| You do not see the other person | Both need a different `id`, and `getContacts` must allow it |
+| You do not see the other person | Both need a different `id`, and with `getContacts` each must be in the other's list (see [who may contact whom](#who-may-contact-whom)) |
 | `document is not defined` | Create the class in the browser only, for example inside `useEffect` |
 
 ## Limits

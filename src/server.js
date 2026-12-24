@@ -6,12 +6,14 @@ const { mayContact } = require('./contacts');
 const { Limits } = require('./limits');
 const { checkOrigin } = require('./origin');
 
+const MAX_MESSAGE = 512 * 1024; // the browser sends files in pieces of 256 KB
 const FEATURES = ['voice', 'video', 'chat'];
 
 class RealtimeServer {
   constructor(httpServer, {
     authenticate,
     getContacts,
+    oneWayContacts = false,
     features = FEATURES,
     cors,
     ringTimeout = 30000,
@@ -30,12 +32,13 @@ class RealtimeServer {
     if (relayOnly && !process.env.TURN_URL) throw new Error('relayOnly needs a TURN server: set TURN_URL');
 
     this.getContacts = getContacts;
+    this.oneWayContacts = oneWayContacts;
     this.limits = rateLimit ? new Limits() : null;
     // iceFromEnv reads STUN_URL, TURN_URL... from .env
     const iceServers = iceFromEnv();
     const getIce = (user) => ({ iceServers: iceServers(user), relayOnly });
     this.calls = new Calls({ getIce, ringTimeout, maxParticipants });
-    this.io = new Server(httpServer, { path: '/realtime', cors, allowRequest: checkOrigin(cors) });
+    this.io = new Server(httpServer, { path: '/realtime', cors, allowRequest: checkOrigin(cors), maxHttpBufferSize: MAX_MESSAGE });
 
     const login = async ({ handshake, request }) => {
       const user = await authenticate(handshake.auth, request);
@@ -53,6 +56,7 @@ class RealtimeServer {
           // The request gives access to cookies, for websites with a session login
           const user = await login(socket);
           if (!user) return next(new Error('unauthorized'));
+          if (this.limits && this.limits.use(user.id, 'connect') > 1) return next(new Error('too-fast'));
           socket.data.user = user;
           await this._loadContacts(socket);
           next();
@@ -75,8 +79,12 @@ class RealtimeServer {
     }
 
     if (recheckLogin) {
-      this.recheckTimer = setInterval(() => this._recheck(login), recheckLogin);
-      this.recheckTimer.unref();
+      const plan = () => {
+        if (this.closed) return;
+        this.recheckTimer = setTimeout(() => this._recheck(login).then(plan), recheckLogin); // never two at once
+        this.recheckTimer.unref();
+      };
+      plan();
     }
   }
 
@@ -116,10 +124,20 @@ class RealtimeServer {
     if (!this.getContacts) return;
     const ids = await this.getContacts(socket.data.user);
     socket.data.contacts = new Set(ids.map(String));
+    socket.data.oneWay = this.oneWayContacts;
+  }
+
+  // Tells everyone who is online. Many changes at the same time are sent together.
+  _sendUsers(space) {
+    if (space.usersTimer || this.closed) return;
+    space.usersTimer = setTimeout(() => {
+      space.usersTimer = null;
+      this._sendUsersNow(space);
+    }, 100);
   }
 
   // Everyone sees only the people they may contact
-  _sendUsers(space) {
+  _sendUsersNow(space) {
     const users = new Map();
     for (const s of space.sockets.values()) users.set(s.data.user.id, s.data.user);
     const everyone = [...users.values()];
@@ -129,7 +147,9 @@ class RealtimeServer {
   }
 
   close() {
-    clearInterval(this.recheckTimer);
+    this.closed = true;
+    clearTimeout(this.recheckTimer);
+    for (const space of this.spaces) clearTimeout(space.usersTimer);
     this.limits?.close();
     this.calls.close();
     return this.io.close();

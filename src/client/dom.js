@@ -86,6 +86,7 @@ export function errorMessage(err) {
     return 'Camera or microphone is blocked. Allow it in your browser, then try again.';
   }
   if (err.message === 'unauthorized') return 'You could not be signed in.';
+  if (err.message === 'too-fast') return 'Too many connections. Wait a moment and reload the page.';
   if (err.message === 'Invalid namespace') return 'This feature is turned off on the server.';
   return err.message;
 }

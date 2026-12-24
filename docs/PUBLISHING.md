@@ -35,6 +35,7 @@ The package is the main folder of the repository. Run all commands there.
 | `src/contacts.js`, `src/ice.js` | Who may contact whom, TURN settings from `.env` |
 | `src/limits.js` | Limits how often one user can send |
 | `test/` | Security tests. `npm publish` runs them first and stops if one fails |
+| `src/signal.js` | Checks the call data that browsers send to each other |
 | `src/origin.js` | Refuses connections from other websites |
 | `src/listen.js` | Stops broken data from a user from crashing the server |
 | `src/client/` | Everything for the browser |

@@ -7,12 +7,14 @@ const MAX_TEXT = 5000;
 const HIDDEN = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g;
 const safeName = (name) => name.replace(HIDDEN, '').replace(/[\\/]/g, '_').slice(0, 255) || 'file';
 
+const MAX_REFUSED = 100; // wrong pieces of files before the connection is closed
 const MAX_TRANSFERS = 5; // files one connection can send at the same time
 
 // Passes messages and files on. Nothing is saved on the server.
 function connectChat(space, socket, maxFileSize) {
   const me = socket.data.user;
-  const transfers = new Map(); // id -> { to, size, received }
+  const transfers = new Map(); // id -> { to, size, received, busy }
+  let refused = 0;
 
   const isOnline = (userId) => typeof userId === 'string' && mayContact(socket, userId) && space.adapter.rooms.has(`user:${userId}`);
   // The other person, plus my own other tabs
@@ -54,14 +56,20 @@ function connectChat(space, socket, maxFileSize) {
   });
 
   listen(socket, 'file-chunk', async (id, chunk, reply) => {
-    if (typeof reply !== 'function') return;
     const transfer = transfers.get(id);
-    if (!transfer || !Buffer.isBuffer(chunk) || !chunk.length) return reply({ error: 'failed' });
+    // One piece at a time: the sender must wait for the answer
+    const canReply = typeof reply === 'function';
+    if (!canReply || !transfer || transfer.busy || !Buffer.isBuffer(chunk) || !chunk.length) {
+      refused += 1;
+      if (refused > MAX_REFUSED) return socket.disconnect(true);
+      return canReply && reply({ error: 'failed' });
+    }
     transfer.received += chunk.length;
     if (transfer.received > transfer.size || !isOnline(transfer.to)) {
       cancel(id);
       return reply({ error: 'failed' });
     }
+    transfer.busy = true;
     try {
       // Wait for the receiver before accepting more, so memory use stays small
       await both(transfer.to).timeout(15000).emitWithAck('file-chunk', id, chunk);
@@ -71,6 +79,7 @@ function connectChat(space, socket, maxFileSize) {
         return reply({ error: 'failed' });
       }
     }
+    transfer.busy = false;
     if (transfer.received === transfer.size) transfers.delete(id);
     reply({ ok: true });
   });

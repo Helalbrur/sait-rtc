@@ -1,6 +1,7 @@
 const { randomInt, randomUUID } = require('crypto');
 const { mayContact } = require('./contacts');
 const { listen } = require('./listen');
+const { cleanSignal } = require('./signal');
 
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 const KEEP_EMPTY_MEETING = 10 * 60 * 1000; // so people can come back after a page reload
@@ -89,9 +90,8 @@ class Calls {
     listen(socket, 'signal', (message) => {
       const { callId, to, data } = message || {};
       const room = myRoom(callId);
-      if (!room?.members.has(to) || !data || typeof data !== 'object') return;
-      const { description, candidate, media } = data; // pass on nothing else
-      space.to(to).emit('signal', { callId, from: socket.id, data: { description, candidate, media } });
+      const signal = room?.members.has(to) && cleanSignal(data);
+      if (signal) space.to(to).emit('signal', { callId, from: socket.id, data: signal });
     });
 
     // Hang up, or refuse an incoming call
