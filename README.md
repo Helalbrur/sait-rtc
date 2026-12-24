@@ -194,7 +194,7 @@ for the logged-in user and check it in `authenticate`, with the same secret on b
 | `maxParticipants` | `8` | Most people in one call or meeting |
 | `ringTimeout` | `30000` | How long to ring, in milliseconds |
 | `maxFileSize` | `26214400` | Largest file in chat, in bytes (25 MB) |
-| `cors` | off | Needed when the page is on another address |
+| `cors` | off | Needed when the page is on another address. Other websites are refused |
 
 | Method | What it does |
 |---|---|
@@ -330,6 +330,10 @@ call
    Run your own with [coturn](https://github.com/coturn/coturn) or rent one.
 4. **Use hosting that runs Node.js all the time**, as one process. Serverless hosting does not work.
 
+5. **Limit abuse.** The package does not limit how often a logged-in user can call or send. Block a user in `authenticate`,
+   then call `disconnect(userId)`. Do the same when someone logs out, because an open connection stays open.
+6. **Tell your users** that people in a call connect directly, so they can see each other's IP address.
+
 **TURN settings** go in the `.env` file of your server project. The package reads them itself:
 
     TURN_URL=turn:turn.your-server.com:3478
@@ -364,7 +368,7 @@ location /realtime/ {
 |---|---|
 | "You could not be signed in" | `authenticate` returned `null` or had an error. Check that `auth` is sent |
 | "This feature is turned off on the server" | Add it to `features` |
-| "Cannot reach the server" | Check `url` and `cors`, and the WebSocket settings of nginx |
+| "Cannot reach the server" | Check `url` and `cors`, and the nginx settings, also the `Host` line. The server prints a message when it refuses a website |
 | Camera or microphone is blocked | Allow it in the browser, and use HTTPS |
 | Camera is not available | Another app or browser is using it. The call continues without your video |
 | It rings, but the call does not connect | The networks need a TURN server |

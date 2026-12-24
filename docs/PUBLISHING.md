@@ -33,6 +33,7 @@ The package is the main folder of the repository. Run all commands there.
 | `src/server.js` | `RealtimeServer`: login, features, online users |
 | `src/calls.js`, `src/chat.js` | Calls and meetings, messages and files |
 | `src/contacts.js`, `src/ice.js` | Who may contact whom, TURN settings from `.env` |
+| `src/origin.js` | Refuses connections from other websites |
 | `src/listen.js` | Stops broken data from a user from crashing the server |
 | `src/client/` | Everything for the browser |
 | `build.js` | Makes `dist/` from `src/client/` |

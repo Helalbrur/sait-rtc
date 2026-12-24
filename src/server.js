@@ -3,6 +3,7 @@ const { iceFromEnv } = require('./ice');
 const { Calls } = require('./calls');
 const { connectChat } = require('./chat');
 const { mayContact } = require('./contacts');
+const { checkOrigin } = require('./origin');
 
 const FEATURES = ['voice', 'video', 'chat'];
 
@@ -25,7 +26,7 @@ class RealtimeServer {
     this.getContacts = getContacts;
     // iceFromEnv reads STUN_URL, TURN_URL... from .env
     this.calls = new Calls({ getIceServers: iceFromEnv(), ringTimeout, maxParticipants });
-    this.io = new Server(httpServer, { path: '/realtime', cors });
+    this.io = new Server(httpServer, { path: '/realtime', cors, allowRequest: checkOrigin(cors) });
 
     this.spaces = [];
     for (const feature of features) {
