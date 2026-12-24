@@ -1,25 +1,45 @@
 {
-  "name": "webrtc",
-  "version": "1.0.0",
-  "description": "Web RTC video calling",
-  "main": "server.js",
-  "scripts": {
-    "test": "node server.js",
-    "start": "node server.js"
+  "name": "sait-rtc",
+  "version": "0.1.0",
+  "description": "Add realtime voice calls, video calls and chat with images and files to any website",
+  "license": "ISC",
+  "author": "Helal Uddin",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Helalbrur/sait-rtc.git"
   },
   "keywords": [
-    "node.js",
-    "express.js",
-    "socket.io",
-    "Web",
-    "RTC"
+    "webrtc",
+    "video-call",
+    "voice-call",
+    "chat",
+    "file-transfer",
+    "realtime",
+    "socket.io"
   ],
-  "author": "Helal Uddin",
-  "license": "ISC",
+  "unpkg": "./dist/realtime.js",
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./server": "./src/server.js",
+    "./browser": "./dist/realtime.js"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "node build.js",
+    "prepare": "npm run build"
+  },
   "dependencies": {
-    "body-parser": "^1.20.2",
-    "cors": "^2.8.5",
-    "express": "^4.19.2",
-    "socket.io": "^2.5.0"
-  }
+    "socket.io": "^4.8.0",
+    "socket.io-client": "^4.8.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.0"
+  },
+  "sideEffects": false
 }

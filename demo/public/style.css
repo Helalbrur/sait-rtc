@@ -1,0 +1,172 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #fff;
+  color: #1b2326;
+  font: 16px/1.5 system-ui, "Noto Sans", "Noto Sans Bengali", sans-serif;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  padding: 10px 24px;
+  border-bottom: 1px solid #dde2e4;
+}
+
+.brand,
+#account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.brand {
+  flex: none;
+  font-weight: 600;
+}
+
+#my-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#leave {
+  padding: 8px 14px;
+  border: 1px solid #b9c2c5;
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+#leave:hover {
+  background: #f1f4f4;
+}
+
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 32px 24px;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 28px;
+  border-bottom: 1px solid #dde2e4;
+}
+
+.tabs button {
+  position: relative;
+  min-height: 46px;
+  margin-bottom: -1px;
+  padding: 0 18px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: #56646a;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tabs button:hover {
+  color: #1b2326;
+}
+
+.tabs button[aria-current] {
+  border-color: #0b6b5d;
+  color: #0b6b5d;
+}
+
+.tabs .has-new::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  right: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #c9302c;
+}
+
+#join {
+  max-width: 400px;
+  margin: 8vh auto 0;
+}
+
+#join h1 {
+  margin: 0 0 6px;
+  font-size: 1.75rem;
+  line-height: 1.25;
+}
+
+#join p {
+  margin: 0 0 24px;
+}
+
+#join label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+#join input,
+#join button {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 8px;
+  font: inherit;
+}
+
+#join input {
+  padding: 0 14px;
+  border: 1px solid #87949a;
+}
+
+#join button {
+  margin: 14px 0 18px;
+  border: 0;
+  background: #0b6b5d;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#join button:hover {
+  background: #095a4e;
+}
+
+#join .note {
+  margin: 0;
+  color: #56646a;
+  font-size: 0.9rem;
+}
+
+:focus-visible {
+  outline: 3px solid #5fb3a6;
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .bar {
+    padding: 10px 16px;
+  }
+
+  main {
+    padding: 20px 16px;
+  }
+}

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Voice, video and chat</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="bar">
+    <span class="brand"><img src="icon.svg" alt="" width="28" height="28">Voice, video and chat</span>
+    <div id="account" hidden>
+      <span id="my-name"></span>
+      <button id="leave" type="button">Leave</button>
+    </div>
+  </header>
+
+  <main>
+    <form id="join">
+      <h1>Join your team</h1>
+      <p>Enter your name so other people can call and message you.</p>
+      <label for="name">Your name</label>
+      <input id="name" required maxlength="40" autocomplete="name" autofocus>
+      <button>Join</button>
+      <p class="note">Your browser asks for your camera and microphone when you make or answer a call.</p>
+    </form>
+
+    <div id="app" hidden>
+      <nav class="tabs" aria-label="Features">
+        <button type="button" data-tab="voice">Voice</button>
+        <button type="button" data-tab="video">Video</button>
+        <button type="button" data-tab="chat">Chat</button>
+      </nav>
+      <div id="voice"></div>
+      <div id="video"></div>
+      <div id="chat"></div>
+    </div>
+  </main>
+
+  <script src="/realtime.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
