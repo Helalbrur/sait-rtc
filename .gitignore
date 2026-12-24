@@ -7,3 +7,4 @@ cert.key
 .env
 dist
 *.tgz
+docs/*.pdf
