@@ -1,5 +1,6 @@
 const { randomInt, randomUUID } = require('crypto');
 const { mayContact } = require('./contacts');
+const { listen } = require('./listen');
 
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 const KEEP_EMPTY_MEETING = 10 * 60 * 1000; // so people can come back after a page reload
@@ -25,7 +26,7 @@ class Calls {
       const room = this.rooms.get(id);
       return room?.space === space && room.members.has(socket.id) ? room : null;
     };
-    const on = (event, handler) => socket.on(event, (...args) => {
+    const on = (event, handler) => listen(socket, event, (...args) => {
       const reply = args.pop();
       if (typeof reply === 'function') reply(handler(...args) || {});
     });
@@ -82,13 +83,14 @@ class Calls {
     });
 
     // Pass WebRTC data to one other person in the same call
-    socket.on('signal', ({ callId, to, data } = {}) => {
+    listen(socket, 'signal', (message) => {
+      const { callId, to, data } = message || {};
       const room = myRoom(callId);
       if (room?.members.has(to)) space.to(to).emit('signal', { callId, from: socket.id, data });
     });
 
     // Hang up, or refuse an incoming call
-    socket.on('leave', (callId, why) => {
+    listen(socket, 'leave', (callId, why) => {
       const room = this.rooms.get(callId);
       if (room?.space !== space) return;
       if (room.members.has(socket.id)) this._leave(room, socket.id, why === 'failed' ? 'failed' : 'hangup');
@@ -135,7 +137,8 @@ class Calls {
   _ring(room, socket, userIds) {
     const from = socket.data.user;
     const failed = [];
-    for (const userId of new Set(Array.isArray(userIds) ? userIds.slice(0, 100) : [])) {
+    const ids = Array.isArray(userIds) ? userIds.slice(0, 100).filter((id) => typeof id === 'string') : [];
+    for (const userId of new Set(ids)) {
       const [socketId] = room.space.adapter.rooms.get(`user:${userId}`) || [];
       const user = mayContact(socket, userId) ? room.space.sockets.get(socketId)?.data.user : null;
       const reason = (!user || user.id === from.id) ? 'unavailable'

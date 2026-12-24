@@ -1,5 +1,6 @@
 const { randomUUID } = require('crypto');
 const { mayContact } = require('./contacts');
+const { listen } = require('./listen');
 
 const MAX_TEXT = 5000;
 const MAX_TRANSFERS = 5; // files one connection can send at the same time
@@ -9,7 +10,7 @@ function connectChat(space, socket, maxFileSize) {
   const me = socket.data.user;
   const transfers = new Map(); // id -> { to, size, received }
 
-  const isOnline = (userId) => mayContact(socket, userId) && space.adapter.rooms.has(`user:${userId}`);
+  const isOnline = (userId) => typeof userId === 'string' && mayContact(socket, userId) && space.adapter.rooms.has(`user:${userId}`);
   // The other person, plus my own other tabs
   const both = (userId) => space.to(`user:${userId}`).to(`user:${me.id}`).except(socket.id);
   const newMessage = (to, content) => ({ id: randomUUID(), from: me, to, ...content, time: Date.now() });
@@ -21,7 +22,7 @@ function connectChat(space, socket, maxFileSize) {
     both(transfer.to).emit('file-cancel', id);
   };
 
-  socket.on('message', (to, text, reply) => {
+  listen(socket, 'message', (to, text, reply) => {
     if (typeof reply !== 'function') return;
     if (typeof text !== 'string' || !text.trim()) return reply({ error: 'empty' });
     if (text.length > MAX_TEXT) return reply({ error: 'too-long' });
@@ -31,23 +32,24 @@ function connectChat(space, socket, maxFileSize) {
     reply({ message });
   });
 
-  socket.on('typing', (to) => isOnline(to) && space.to(`user:${to}`).emit('typing', me.id));
+  listen(socket, 'typing', (to) => isOnline(to) && space.to(`user:${to}`).emit('typing', me.id));
 
-  socket.on('file-start', (info, reply) => {
+  listen(socket, 'file-start', (info, reply) => {
     if (typeof reply !== 'function') return;
     const { to, name, type, size } = info || {};
     if (!Number.isSafeInteger(size) || size <= 0) return reply({ error: 'empty' });
     if (size > maxFileSize) return reply({ error: 'too-large', max: maxFileSize });
     if (transfers.size >= MAX_TRANSFERS) return reply({ error: 'too-many' });
     if (to === me.id || !isOnline(to)) return reply({ error: 'offline' });
-    const file = { name: String(name).slice(0, 255), type: String(type).slice(0, 100), size };
+    if (typeof name !== 'string' || typeof type !== 'string') return reply({ error: 'failed' });
+    const file = { name: name.slice(0, 255), type: type.slice(0, 100), size };
     const message = newMessage(to, { file });
     transfers.set(message.id, { to, size, received: 0 });
     both(to).emit('file-start', message);
     reply({ message });
   });
 
-  socket.on('file-chunk', async (id, chunk, reply) => {
+  listen(socket, 'file-chunk', async (id, chunk, reply) => {
     if (typeof reply !== 'function') return;
     const transfer = transfers.get(id);
     if (!transfer || !Buffer.isBuffer(chunk) || !chunk.length) return reply({ error: 'failed' });
@@ -69,7 +71,7 @@ function connectChat(space, socket, maxFileSize) {
     reply({ ok: true });
   });
 
-  socket.on('file-cancel', cancel);
+  listen(socket, 'file-cancel', cancel);
   socket.on('disconnect', () => [...transfers.keys()].forEach(cancel));
 }
 
