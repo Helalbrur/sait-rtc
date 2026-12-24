@@ -184,7 +184,12 @@ class Call extends Base {
   async _openMedia(call) {
     let stream;
     try {
-      this.ice = this.iceServers || (await this.socket.timeout(5000).emitWithAck('ice-servers'));
+      const { iceServers, relayOnly, error } = await this.socket.timeout(5000).emitWithAck('ice-servers');
+      if (error) {
+        if (this.current === call) this._finish(error);
+        return false;
+      }
+      this.ice = { iceServers: this.iceServers || iceServers, iceTransportPolicy: relayOnly ? 'relay' : 'all' };
       if (this.current !== call) return false;
       stream = await this._getMedia(call);
     } catch (err) {
@@ -239,7 +244,7 @@ class Call extends Base {
   }
 
   _connect(peer) {
-    const pc = (peer.pc = new RTCPeerConnection({ iceServers: this.ice }));
+    const pc = (peer.pc = new RTCPeerConnection(this.ice));
     pc.onicecandidate = ({ candidate }) => candidate && this._signal(peer, { candidate });
     pc.ontrack = ({ track }) => {
       peer.stream.addTrack(track);

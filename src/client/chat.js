@@ -11,6 +11,7 @@ const ERRORS = {
   'too-long': 'This message is too long',
   'too-large': 'This file is too large',
   'too-many': 'Too many files are being sent at once',
+  'too-fast': 'You are sending too fast. Wait a moment',
 };
 
 function chatError(code, max) {

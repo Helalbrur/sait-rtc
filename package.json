@@ -25,14 +25,16 @@
   },
   "files": [
     "dist",
-    "src"
+    "src/*.js"
   ],
   "engines": {
     "node": ">=18"
   },
   "scripts": {
     "build": "node build.js",
-    "prepare": "npm run build"
+    "prepare": "npm run build",
+    "test": "node --test test/security.test.js",
+    "prepublishOnly": "npm test"
   },
   "dependencies": {
     "socket.io": "^4.8.0",

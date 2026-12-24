@@ -3,6 +3,7 @@ const { iceFromEnv } = require('./ice');
 const { Calls } = require('./calls');
 const { connectChat } = require('./chat');
 const { mayContact } = require('./contacts');
+const { Limits } = require('./limits');
 const { checkOrigin } = require('./origin');
 
 const FEATURES = ['voice', 'video', 'chat'];
@@ -16,6 +17,9 @@ class RealtimeServer {
     ringTimeout = 30000,
     maxParticipants = 8,
     maxFileSize = 25 * 1024 * 1024,
+    rateLimit = true,
+    recheckLogin = 0,
+    relayOnly = false,
   } = {}) {
     if (typeof authenticate !== 'function') {
       throw new Error('RealtimeServer needs an authenticate(auth) function');
@@ -23,10 +27,20 @@ class RealtimeServer {
     const unknown = features.filter((feature) => !FEATURES.includes(feature));
     if (unknown.length) throw new Error(`Unknown feature: ${unknown.join(', ')}. Use ${FEATURES.join(', ')}`);
 
+    if (relayOnly && !process.env.TURN_URL) throw new Error('relayOnly needs a TURN server: set TURN_URL');
+
     this.getContacts = getContacts;
+    this.limits = rateLimit ? new Limits() : null;
     // iceFromEnv reads STUN_URL, TURN_URL... from .env
-    this.calls = new Calls({ getIceServers: iceFromEnv(), ringTimeout, maxParticipants });
+    const iceServers = iceFromEnv();
+    const getIce = (user) => ({ iceServers: iceServers(user), relayOnly });
+    this.calls = new Calls({ getIce, ringTimeout, maxParticipants });
     this.io = new Server(httpServer, { path: '/realtime', cors, allowRequest: checkOrigin(cors) });
+
+    const login = async ({ handshake, request }) => {
+      const user = await authenticate(handshake.auth, request);
+      return user && user.id != null ? { id: String(user.id), name: String(user.name ?? user.id) } : null;
+    };
 
     this.spaces = [];
     for (const feature of features) {
@@ -37,9 +51,9 @@ class RealtimeServer {
       space.use(async (socket, next) => {
         try {
           // The request gives access to cookies, for websites with a session login
-          const user = await authenticate(socket.handshake.auth, socket.request);
-          if (!user || user.id == null) return next(new Error('unauthorized'));
-          socket.data.user = { id: String(user.id), name: String(user.name ?? user.id) };
+          const user = await login(socket);
+          if (!user) return next(new Error('unauthorized'));
+          socket.data.user = user;
           await this._loadContacts(socket);
           next();
         } catch {
@@ -49,6 +63,8 @@ class RealtimeServer {
 
       space.on('connection', (socket) => {
         const me = socket.data.user;
+        if (this.limits?.tooMany(space, me.id)) return socket.disconnect(true);
+        this.limits?.watch(socket);
         socket.join(`user:${me.id}`);
         socket.emit('me', me);
         this._sendUsers(space);
@@ -56,6 +72,23 @@ class RealtimeServer {
         else this.calls.connect(space, socket);
         socket.on('disconnect', () => this._sendUsers(space));
       });
+    }
+
+    if (recheckLogin) {
+      this.recheckTimer = setInterval(() => this._recheck(login), recheckLogin);
+      this.recheckTimer.unref();
+    }
+  }
+
+  // Asks authenticate() again for everyone who is connected, and disconnects who is refused
+  async _recheck(login) {
+    for (const space of this.spaces) {
+      await Promise.all([...space.sockets.values()].map(async (socket) => {
+        const user = await login(socket).catch(() => null);
+        if (user?.id === socket.data.user.id) return;
+        socket.emit('login-expired');
+        socket.disconnect(true);
+      }));
     }
   }
 
@@ -96,6 +129,8 @@ class RealtimeServer {
   }
 
   close() {
+    clearInterval(this.recheckTimer);
+    this.limits?.close();
     this.calls.close();
     return this.io.close();
   }

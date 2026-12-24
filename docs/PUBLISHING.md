@@ -11,7 +11,7 @@ A folder is a package when it has a `package.json`. These parts matter here:
 | `name` | `sait-rtc` | What people install. It must be free on npm |
 | `version` | `0.1.0` | Each release needs a new number |
 | `exports` | `.`, `./server`, `./browser` | What people can import, and which file they get |
-| `files` | `dist`, `src` | What is uploaded. `README.md`, `LICENSE` and `package.json` are always added |
+| `files` | `dist`, `src/*.js` | What is uploaded. `README.md`, `LICENSE` and `package.json` are always added |
 | `dependencies` | `socket.io`, `socket.io-client` | Installed automatically for the user |
 | `devDependencies` | `esbuild` | Only for you, to build |
 | `scripts.prepare` | `npm run build` | Builds `dist` before packing or publishing |
@@ -33,6 +33,8 @@ The package is the main folder of the repository. Run all commands there.
 | `src/server.js` | `RealtimeServer`: login, features, online users |
 | `src/calls.js`, `src/chat.js` | Calls and meetings, messages and files |
 | `src/contacts.js`, `src/ice.js` | Who may contact whom, TURN settings from `.env` |
+| `src/limits.js` | Limits how often one user can send |
+| `test/` | Security tests. `npm publish` runs them first and stops if one fails |
 | `src/origin.js` | Refuses connections from other websites |
 | `src/listen.js` | Stops broken data from a user from crashing the server |
 | `src/client/` | Everything for the browser |

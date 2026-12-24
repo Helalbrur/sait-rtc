@@ -4,6 +4,7 @@ const { listen } = require('./listen');
 
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 const KEEP_EMPTY_MEETING = 10 * 60 * 1000; // so people can come back after a page reload
+const MAX_EMPTY_MEETINGS = 5; // of one user
 
 function meetingCode() {
   const letters = (n) => Array.from({ length: n }, () => LETTERS[randomInt(26)]).join('');
@@ -13,8 +14,8 @@ function meetingCode() {
 // Who is in which call or meeting. Voice and video share one Calls object,
 // so a person in a voice call is also busy for video calls.
 class Calls {
-  constructor({ getIceServers, ringTimeout, maxParticipants }) {
-    Object.assign(this, { getIceServers, ringTimeout, maxParticipants });
+  constructor({ getIce, ringTimeout, maxParticipants }) {
+    Object.assign(this, { getIce, ringTimeout, maxParticipants });
     // id -> { id, space, type: 'call' | 'meeting', code, members: Map(socketId -> user), ringing: Map(userId -> { user, timer }) }
     this.rooms = new Map();
   }
@@ -31,7 +32,7 @@ class Calls {
       if (typeof reply === 'function') reply(handler(...args) || {});
     });
 
-    on('ice-servers', () => this.getIceServers(me));
+    on('ice-servers', () => this.getIce(me));
 
     // Starts a call with one or more people
     on('call', (userIds) => {
@@ -67,7 +68,9 @@ class Calls {
 
     on('create-meeting', () => {
       if (this._isBusy(me.id)) return { error: 'already-in-call' };
+      this._removeOldMeetings(me.id);
       const room = this._create(space, 'meeting');
+      room.owner = me.id;
       room.members.set(socket.id, me);
       return this._joined(room);
     });
@@ -86,7 +89,9 @@ class Calls {
     listen(socket, 'signal', (message) => {
       const { callId, to, data } = message || {};
       const room = myRoom(callId);
-      if (room?.members.has(to)) space.to(to).emit('signal', { callId, from: socket.id, data });
+      if (!room?.members.has(to) || !data || typeof data !== 'object') return;
+      const { description, candidate, media } = data; // pass on nothing else
+      space.to(to).emit('signal', { callId, from: socket.id, data: { description, candidate, media } });
     });
 
     // Hang up, or refuse an incoming call
@@ -122,6 +127,14 @@ class Calls {
     if (type === 'meeting') room.code = meetingCode();
     this.rooms.set(room.id, room);
     return room;
+  }
+
+  _removeOldMeetings(userId) {
+    const empty = [...this.rooms.values()].filter((room) => room.owner === userId && !room.members.size);
+    for (const room of empty.slice(0, Math.max(0, empty.length - MAX_EMPTY_MEETINGS + 1))) {
+      clearTimeout(room.emptyTimer);
+      this.rooms.delete(room.id);
+    }
   }
 
   _isBusy(userId) {

@@ -3,6 +3,10 @@ const { mayContact } = require('./contacts');
 const { listen } = require('./listen');
 
 const MAX_TEXT = 5000;
+// Characters that are invisible or turn text around, for example to make "exe" look like "jpg"
+const HIDDEN = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g;
+const safeName = (name) => name.replace(HIDDEN, '').replace(/[\\/]/g, '_').slice(0, 255) || 'file';
+
 const MAX_TRANSFERS = 5; // files one connection can send at the same time
 
 // Passes messages and files on. Nothing is saved on the server.
@@ -42,7 +46,7 @@ function connectChat(space, socket, maxFileSize) {
     if (transfers.size >= MAX_TRANSFERS) return reply({ error: 'too-many' });
     if (to === me.id || !isOnline(to)) return reply({ error: 'offline' });
     if (typeof name !== 'string' || typeof type !== 'string') return reply({ error: 'failed' });
-    const file = { name: name.slice(0, 255), type: type.slice(0, 100), size };
+    const file = { name: safeName(name), type: type.slice(0, 100), size };
     const message = newMessage(to, { file });
     transfers.set(message.id, { to, size, received: 0 });
     both(to).emit('file-start', message);

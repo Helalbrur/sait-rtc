@@ -13,6 +13,11 @@ export class Base {
       if (this.socket.active) this._emit('offline');
       else this._emit('error', err);
     });
+    this.socket.on('login-expired', () => {
+      // With an auth function there may be a newer token. Otherwise the user must log in again.
+      if (typeof auth === 'function') this.socket.once('disconnect', () => this.socket.connect());
+      else this._emit('error', new Error('unauthorized'));
+    });
     this.socket.on('me', (me) => { this.me = me; });
     this.socket.on('notification', (data) => this._emit('notification', data));
     this.socket.on('users', (users) => this._emit('users', users.filter((u) => u.id !== this.me?.id)));

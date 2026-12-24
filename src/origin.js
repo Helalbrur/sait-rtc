@@ -17,11 +17,14 @@ function checkOrigin(cors) {
       }
       callback(null, !!allowed);
     };
-    // Not a browser, or a page on this same server (a website cannot fake these headers)
-    if (!origin || [host, proxyHost].some((name) => name && origin.replace(/^https?:\/\//, '') === name)) return done(true);
+    if (!origin) return done(true); // not a browser
+    // A page on this same server. A website cannot set these headers in a visitor's browser.
+    const isHttps = request.socket.encrypted || /^https/.test(request.headers['x-forwarded-proto']);
+    const [, scheme, name] = /^(https?):\/\/(.+)$/.exec(origin) || [];
+    if (name && (name === host || name === proxyHost) && !(isHttps && scheme === 'http')) return done(true);
 
     const checkRule = (options) => {
-      const rule = options && ('origin' in options ? options.origin : '*');
+      const rule = options?.origin; // without an origin, no other website is allowed
       if (typeof rule === 'function') rule(origin, (err, answer) => done(!err && isAllowed(answer, origin)));
       else done(isAllowed(rule, origin));
     };

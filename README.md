@@ -124,7 +124,9 @@ const realtime = new RealtimeServer(server, {
 });
 ```
 
-This works in one direction. If two people should be able to call each other, each must be in the other's list.
+This works in one direction: it says who this user may contact, not who may contact them. A doctor can call a patient
+while the patient cannot call the doctor. If two people should be able to call each other, each must be in the other's list.
+When you block someone, remove them from both lists. A meeting code works for everyone who can log in.
 
 ## React, Vue and others
 
@@ -194,6 +196,9 @@ for the logged-in user and check it in `authenticate`, with the same secret on b
 | `maxParticipants` | `8` | Most people in one call or meeting |
 | `ringTimeout` | `30000` | How long to ring, in milliseconds |
 | `maxFileSize` | `26214400` | Largest file in chat, in bytes (25 MB) |
+| `rateLimit` | `true` | Limits how often one user can call, send and connect. `false` turns it off |
+| `recheckLogin` | off | Runs `authenticate` again every so many milliseconds, and disconnects who is refused |
+| `relayOnly` | `false` | Sends all calls through your TURN server, so people cannot see each other's IP address |
 | `cors` | off | Needed when the page is on another address. Other websites are refused |
 
 | Method | What it does |
@@ -262,7 +267,7 @@ All three classes have `on(event, handler)`, `setSounds(on)` and `destroy()`.
 | `warning` | A text to show, for example when the camera is in use by another app |
 
 Reasons for `ended` and `left`: `hangup`, `rejected`, `no-answer`, `busy`, `unavailable`, `full`, `failed`,
-`disconnected`, `answered-elsewhere`, `already-in-call`, `no-meeting`.
+`disconnected`, `answered-elsewhere`, `already-in-call`, `no-meeting`, `too-fast`.
 
 ### Chat
 
@@ -273,7 +278,7 @@ Reasons for `ended` and `left`: `hangup`, `rejected`, `no-answer`, `busy`, `unav
 | `typing(userId)` | Shows "Typing..." to the other person |
 
 `sendMessage` and `sendFile` return a promise. If sending fails, the error has a `message` to show and a `code`:
-`offline`, `empty`, `too-long`, `too-large`, `too-many` or `failed`.
+`offline`, `empty`, `too-long`, `too-large`, `too-many`, `too-fast` or `failed`.
 
 | Event | Value |
 |---|---|
@@ -330,9 +335,11 @@ call
    Run your own with [coturn](https://github.com/coturn/coturn) or rent one.
 4. **Use hosting that runs Node.js all the time**, as one process. Serverless hosting does not work.
 
-5. **Limit abuse.** The package does not limit how often a logged-in user can call or send. Block a user in `authenticate`,
-   then call `disconnect(userId)`. Do the same when someone logs out, because an open connection stays open.
-6. **Tell your users** that people in a call connect directly, so they can see each other's IP address.
+5. **End old logins.** `authenticate` runs when someone connects, and an open connection stays open. When someone logs out
+   or is blocked, call `disconnect(userId)`. Or set `recheckLogin: 60000` to check everyone each minute. When a token
+   expires, this also ends a running call.
+6. **Protect IP addresses if you need to.** People in a call connect directly and can see each other's IP address.
+   With `relayOnly: true` they cannot, but your TURN server then carries all calls.
 
 **TURN settings** go in the `.env` file of your server project. The package reads them itself:
 
@@ -381,6 +388,7 @@ location /realtime/ {
 - Everyone in a call connects to everyone else, so upload speed limits the group size.
 - Chat is one-to-one. Messages and files are not saved, and both people must be online.
 - Anyone who can log in and has a meeting code can join that meeting. There is no waiting room.
+- "Is recording" is information, not protection: anyone can record their own screen with another program.
 - Screen sharing and recording are not available in phone browsers.
 - One Node.js process. Online users and calls are kept in memory.
 

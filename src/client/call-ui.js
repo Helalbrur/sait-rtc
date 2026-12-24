@@ -20,6 +20,7 @@ function reasonText(reason, name, wasIncoming, error) {
     unavailable: `${name} is not online`,
     'no-meeting': 'This meeting does not exist or has ended',
     'already-in-call': 'You are already in another call',
+    'too-fast': 'Too many calls. Wait a moment and try again',
     'no-answer': wasIncoming ? `Missed call from ${name}` : `${name} did not answer`,
     disconnected: 'The connection was lost',
     'answered-elsewhere': 'You answered in another window',
